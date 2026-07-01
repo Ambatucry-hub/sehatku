@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SehatKu — Health Tracker</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --green: #1D9E75; --green-light: #E1F5EE; --green-mid: #9FE1CB; --green-dark: #0F6E56;
+    --blue: #185FA5; --blue-light: #E6F1FB;
+    --red: #E24B4A; --red-light: #FCEBEB;
+    --amber: #EF9F27; --amber-light: #FAEEDA;
+    --gray: #888780; --gray-light: #F1EFE8;
+    --border: rgba(0,0,0,0.1);
+    --bg: #f7f8fa; --card: #ffffff; --text: #1a1a1a; --muted: #6b7280; --faint: #9ca3af;
+    --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1117; --card: #1a1d27; --text: #e8eaf0; --muted: #9ca3af; --faint: #6b7280;
+      --border: rgba(255,255,255,0.1);
+      --gray-light: #1e2030;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.6; }
+
+  /* LAYOUT */
+  .app { display: flex; height: 100vh; overflow: hidden; }
+  .sidebar { width: 220px; background: var(--card); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 0; flex-shrink: 0; }
+  .main { flex: 1; overflow-y: auto; }
+
+  /* SIDEBAR */
+  .sidebar-logo { padding: 20px 16px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
+  .logo-icon { width: 32px; height: 32px; background: var(--green); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: white; font-size: 16px; }
+  .logo-text { font-size: 16px; font-weight: 600; color: var(--text); }
+  .logo-sub { font-size: 10px; color: var(--muted); }
+  .sidebar-nav { padding: 12px 10px; flex: 1; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius-sm); cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 500; transition: all 0.15s; margin-bottom: 2px; border: none; background: transparent; width: 100%; text-align: left; }
+  .nav-item:hover { background: var(--gray-light); color: var(--text); }
+  .nav-item.active { background: var(--green-light); color: var(--green-dark); }
+  .nav-item i { font-size: 18px; }
+  .sidebar-user { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--green-light); color: var(--green-dark); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .user-info .user-name { font-size: 13px; font-weight: 500; }
+  .user-info .user-sub { font-size: 11px; color: var(--muted); }
+
+  /* TOPBAR */
+  .topbar { padding: 16px 24px; border-bottom: 1px solid var(--border); background: var(--card); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+  .topbar-left h1 { font-size: 17px; font-weight: 600; }
+  .topbar-left p { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .topbar-right { display: flex; gap: 8px; align-items: center; }
+  .sync-badge { background: var(--green-light); color: var(--green-dark); padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 500; display: flex; align-items: center; gap: 5px; }
+
+  /* PAGES */
+  .page { display: none; padding: 20px 24px; }
+  .page.active { display: block; }
+
+  /* BADGES */
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 500; }
+  .badge-ok { background: #E1F5EE; color: #0F6E56; }
+  .badge-warn { background: #FAEEDA; color: #854F0B; }
+  .badge-danger { background: #FCEBEB; color: #A32D2D; }
+  .badge-info { background: #E6F1FB; color: #185FA5; }
+  .badge-gray { background: var(--gray-light); color: var(--muted); }
+
+  /* CARDS */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; }
+  .card + .card { margin-top: 12px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .card-sub { font-size: 11px; color: var(--muted); }
+
+  /* METRICS GRID */
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .metric-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+  .metric-card:hover { border-color: var(--green-mid); box-shadow: var(--shadow); }
+  .metric-card.active-m { border-color: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,0.12); }
+  .metric-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .metric-icon { width: 32px; height: 32px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .metric-label { font-size: 11px; color: var(--muted); font-weight: 500; }
+  .metric-value { font-size: 24px; font-weight: 600; line-height: 1; }
+  .metric-unit { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 2px; }
+  .metric-footer { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; }
+  .metric-source { font-size: 10px; color: var(--faint); display: flex; align-items: center; gap: 3px; }
+  .trend-up { color: var(--red); font-size: 11px; display: flex; align-items: center; gap: 2px; }
+  .trend-ok { color: var(--green); font-size: 11px; display: flex; align-items: center; gap: 2px; }
+  .trend-warn { color: var(--amber); font-size: 11px; display: flex; align-items: center; gap: 2px; }
+
+  /* SW GRID */
+  .sw-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .sw-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; }
+  .sw-label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+  .sw-value { font-size: 22px; font-weight: 600; }
+  .sw-unit { font-size: 11px; color: var(--muted); }
+  .progress { height: 5px; border-radius: 999px; background: var(--gray-light); margin-top: 8px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 999px; }
+
+  /* SECTIONS */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; margin-top: 20px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 6px; }
+  .section-action { font-size: 12px; color: var(--green); cursor: pointer; display: flex; align-items: center; gap: 3px; }
+
+  /* CHART */
+  .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; }
+  .chart-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+  .chart-tabs { display: flex; gap: 4px; }
+  .ctab { padding: 4px 10px; border-radius: 999px; font-size: 11px; cursor: pointer; color: var(--muted); border: 1px solid var(--border); background: transparent; }
+  .ctab.active { background: var(--green-light); color: var(--green-dark); border-color: var(--green-mid); font-weight: 500; }
+
+  /* RISK */
+  .risk-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); margin-bottom: 8px; background: var(--card); }
+  .risk-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+  .risk-title { font-size: 13px; font-weight: 500; }
+  .risk-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* TIP BOX */
+  .tip-box { background: var(--green-light); border: 1px solid var(--green-mid); border-radius: var(--radius-md); padding: 12px 14px; font-size: 12px; color: var(--green-dark); display: flex; gap: 8px; margin-bottom: 14px; }
+  .tip-box i { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+  /* FACILITY */
+  .facility-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; margin-bottom: 10px; display: flex; gap: 12px; }
+  .fac-icon { width: 42px; height: 42px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .fac-icon.puskesmas { background: var(--green-light); color: var(--green); }
+  .fac-icon.rs { background: var(--blue-light); color: var(--blue); }
+  .fac-icon.klinik { background: var(--amber-light); color: #854F0B; }
+  .fac-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .fac-addr { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .fac-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fac-meta span { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; }
+  .open-pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; }
+  .open-yes { background: #EAF3DE; color: #3B6D11; }
+  .open-no { background: var(--red-light); color: #A32D2D; }
+  .fac-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .pill { background: var(--gray-light); color: var(--muted); padding: 2px 7px; border-radius: 999px; font-size: 10px; }
+
+  /* FORM */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group label { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .form-group input, .form-group select, .form-group textarea { padding: 8px 10px; font-size: 13px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font-family: inherit; }
+  .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,0.1); }
+  .form-group.full { grid-column: 1/-1; }
+
+  /* BUTTONS */
+  .btn { padding: 8px 16px; border-radius: var(--radius-sm); font-size: 13px; cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text); display: inline-flex; align-items: center; gap: 6px; font-family: inherit; font-weight: 500; transition: all 0.15s; }
+  .btn:hover { background: var(--gray-light); }
+  .btn-primary { background: var(--green); color: white; border-color: var(--green); }
+  .btn-primary:hover { background: var(--green-dark); border-color: var(--green-dark); }
+  .btn-sm { padding: 5px 10px; font-size: 11px; }
+
+  /* TABS */
+  .tab-bar { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+  .tab-btn { padding: 8px 14px; font-size: 12px; cursor: pointer; color: var(--muted); border: none; background: transparent; border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; font-weight: 500; transition: all 0.15s; }
+  .tab-btn.active { color: var(--green); border-bottom-color: var(--green); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  /* APPOINTMENT */
+  .appt-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px; margin-bottom: 10px; display: flex; gap: 14px; }
+  .appt-date-box { width: 48px; height: 54px; background: var(--green-light); border-radius: var(--radius-sm); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
+  .appt-day { font-size: 20px; font-weight: 700; color: var(--green); line-height: 1; }
+  .appt-month { font-size: 10px; color: var(--green-dark); font-weight: 600; margin-top: 2px; }
+  .appt-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .appt-meta { display: flex; flex-wrap: wrap; gap: 10px; }
+  .appt-meta span { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; }
+
+  /* DETAIL TABLE */
+  .detail-table { width: 100%; border-collapse: collapse; }
+  .detail-table tr { border-bottom: 1px solid var(--border); }
+  .detail-table tr:last-child { border-bottom: none; }
+  .detail-table td { padding: 9px 0; font-size: 13px; }
+  .detail-table td:first-child { color: var(--muted); display: flex; align-items: center; gap: 6px; width: 200px; }
+  .detail-table td:last-child { font-weight: 500; text-align: right; }
+
+  /* SEARCH */
+  .search-row { display: flex; gap: 8px; margin-bottom: 14px; }
+  .search-row input { flex: 1; }
+  .search-row select { width: 130px; }
+
+  /* FAQ */
+  .faq-item { margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+  .faq-question { padding: 14px 16px; background: var(--card); cursor: pointer; font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+  .faq-answer { padding: 0 16px 16px; display: none; color: var(--muted); font-size: 13px; }
+
+  /* PUSAT ADUAN */
+  .aduan-hero { background: linear-gradient(135deg, var(--green) 0%, var(--green-dark) 100%); border-radius: var(--radius-lg); padding: 20px 22px; color: #fff; display: flex; align-items: center; gap: 16px; margin-bottom: 16px; cursor: pointer; transition: transform 0.15s; }
+  .aduan-hero:hover { transform: translateY(-1px); }
+  .aduan-hero-icon { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .aduan-hero-title { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
+  .aduan-hero-sub { font-size: 12px; opacity: 0.92; }
+  .aduan-hero-arrow { margin-left: auto; font-size: 20px; opacity: 0.85; flex-shrink: 0; }
+
+  .crisis-box { background: var(--red-light); border: 1px solid rgba(226,75,74,0.3); border-radius: var(--radius-md); padding: 12px 14px; font-size: 12px; color: #A32D2D; display: flex; gap: 8px; margin-bottom: 16px; align-items: flex-start; }
+  .crisis-box i { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .crisis-box a { color: #A32D2D; font-weight: 600; }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--gray-light); }
+  .toggle-row .t-label { font-size: 12px; font-weight: 500; }
+  .toggle-row .t-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .switch { position: relative; width: 38px; height: 22px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 999px; transition: 0.2s; }
+  .slider:before { content: ""; position: absolute; height: 16px; width: 16px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.2s; }
+  .switch input:checked + .slider { background: var(--green); }
+  .switch input:checked + .slider:before { transform: translateX(16px); }
+
+  .prio-options { display: flex; gap: 8px; }
+  .prio-opt { flex: 1; text-align: center; padding: 8px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 11px; font-weight: 500; cursor: pointer; color: var(--muted); }
+  .prio-opt.sel-biasa.on { background: var(--green-light); border-color: var(--green-mid); color: var(--green-dark); }
+  .prio-opt.sel-penting.on { background: var(--amber-light); border-color: #f0c98a; color: #854F0B; }
+  .prio-opt.sel-mendesak.on { background: var(--red-light); border-color: #f0acab; color: #A32D2D; }
+
+  .prof-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .prof-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--blue-light); color: var(--blue); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .prof-name { font-size: 12.5px; font-weight: 600; }
+  .prof-role { font-size: 11px; color: var(--muted); }
+  .dot-online { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 4px; }
+  .dot-away { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); display: inline-block; margin-right: 4px; }
+
+  .ticket-item { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 13px 14px; margin-bottom: 10px; background: var(--card); }
+  .ticket-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+  .ticket-id { font-size: 10.5px; color: var(--faint); font-weight: 500; }
+  .ticket-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+  .ticket-meta { font-size: 11px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .ticket-meta span { display: flex; align-items: center; gap: 3px; }
+  .ticket-reply { background: var(--gray-light); border-radius: var(--radius-sm); padding: 9px 11px; font-size: 12px; color: var(--text); margin-top: 6px; }
+  .ticket-reply .r-who { font-size: 10.5px; color: var(--green-dark); font-weight: 600; margin-bottom: 3px; display: flex; align-items: center; gap: 4px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon"><i class="ti ti-heartbeat"></i></div>
+      <div>
+        <div class="logo-text">SehatKu</div>
+        <div class="logo-sub">Health Tracker</div>
+      </div>
+    </div>
+    <div class="sidebar-nav">
+      <button class="nav-item active" onclick="nav(this,'dashboard')"><i class="ti ti-layout-dashboard"></i> Ringkasan</button>
+      <button class="nav-item" onclick="nav(this,'aduan')" style="position:relative"><i class="ti ti-heart-handshake"></i> Pusat Aduan <span style="margin-left:auto;width:6px;height:6px;border-radius:50%;background:var(--red)"></span></button>
+      <button class="nav-item" onclick="nav(this,'input')"><i class="ti ti-pencil-plus"></i> Input Data</button>
+      <button class="nav-item" onclick="nav(this,'riwayat')"><i class="ti ti-history"></i> Riwayat</button>
+      <button class="nav-item" onclick="nav(this,'faskes')"><i class="ti ti-map-pin"></i> Fasilitas</button>
+      <button class="nav-item" onclick="nav(this,'jadwal')"><i class="ti ti-calendar-event"></i> Jadwal</button>
+      <button class="nav-item" onclick="nav(this,'bantuan')"><i class="ti ti-help"></i> Bantuan</button>
+    </div>
+    <div class="sidebar-user" onclick="editProfile()">
+      <div class="avatar" id="avatar">IQ</div>
+      <div class="user-info">
+        <div class="user-name" id="user-name">Iqbal</div>
+        <div class="user-sub" id="user-location">Semarang</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="topbar">
+        <div class="topbar-left">
+          <h1>Ringkasan Kesehatan</h1>
+          <p>Selasa, 23 Juni 2026 • Semarang</p>
+        </div>
+        <div class="topbar-right">
+          <div class="sync-badge"><i class="ti ti-refresh"></i> Sinkron 08:14 WIB</div>
+        </div>
+      </div>
+      <div style="padding:20px 24px">
+
+        <div class="aduan-hero" onclick="document.querySelector('.nav-item[onclick*=aduan]').click()">
+          <div class="aduan-hero-icon"><i class="ti ti-heart-handshake"></i></div>
+          <div>
+            <div class="aduan-hero-title">Ada yang ingin diceritakan atau dikeluhkan?</div>
+            <div class="aduan-hero-sub">Curhat atau konsultasi langsung dengan dokter &amp; psikolog di Pusat Aduan — rahasia &amp; bisa anonim.</div>
+          </div>
+          <div class="aduan-hero-arrow"><i class="ti ti-chevron-right"></i></div>
+        </div>
+
+        <div class="tip-box">
+          <i class="ti ti-alert-circle"></i>
+          <span>Kadar gula darah Anda <strong>126 mg/dL</strong> — sedikit di atas normal. Kurangi karbohidrat sederhana dan pertimbangkan konsultasi dokter jika berlanjut.</span>
+        </div>
+
+        <!-- Smartwatch -->
+        <div class="section-header" style="margin-top:0">
+          <div class="section-title"><i class="ti ti-watch"></i> Data smartwatch hari ini</div>
+          <div class="section-action"><i class="ti ti-bluetooth"></i> Terhubung</div>
+        </div>
+        <div class="sw-grid">
+          <div class="sw-card">
+            <div class="sw-label" style="color:#E24B4A"><i class="ti ti-droplet-filled" style="color:#E24B4A"></i> Gula darah</div>
+            <div><span class="sw-value" style="color:#E24B4A">126</span> <span class="sw-unit">mg/dL</span></div>
+            <div class="trend-up" style="margin-top:4px"><i class="ti ti-trending-up"></i> Sedikit tinggi</div>
+            <div class="progress" style="margin-top:6px"><div class="progress-fill" style="width:72%;background:#E24B4A"></div></div>
+          </div>
+          <div class="sw-card">
+            <div class="sw-label"><i class="ti ti-heart" style="color:#D4537E"></i> Detak jantung</div>
+            <div><span class="sw-value">74</span> <span class="sw-unit">bpm</span></div>
+            <div class="trend-ok" style="margin-top:4px"><i class="ti ti-check"></i> Normal</div>
+            <div class="progress" style="margin-top:6px"><div class="progress-fill" style="width:60%;background:#1D9E75"></div></div>
+          </div>
+          <div class="sw-card">
+            <div class="sw-label"><i class="ti ti-activity" style="color:#185FA5"></i> SpO2</div>
+            <div><span class="sw-value">98</span> <span class="sw-unit">%</span></div>
+            <div class="trend-ok" style="margin-top:4px"><i class="ti ti-check"></i> Sangat baik</div>
+            <div class="progress" style="margin-top:6px"><div class="progress-fill" style="width:94%;background:#1D9E75"></div></div>
+          </div>
+          <div class="sw-card">
+            <div class="sw-label"><i class="ti ti-flame" style="color:#EF9F27"></i> Kalori terbakar</div>
+            <div><span class="sw-value">834</span> <span class="sw-unit">kcal</span></div>
+            <div class="trend-warn" style="margin-top:4px"><i class="ti ti-minus"></i> Di bawah target</div>
+            <div class="progress" style="margin-top:6px"><div class="progress-fill" style="width:55%;background:#EF9F27"></div></div>
+          </div>
+        </div>
+
+        <!-- Metric cards -->
+        <div class="section-header">
+          <div class="section-title"><i class="ti ti-stethoscope"></i> Hasil pemeriksaan medis</div>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-card active-m" onclick="selectMetric(this)">
+            <div class="metric-top">
+              <div class="metric-icon" style="background:#FCEBEB;color:#E24B4A"><i class="ti ti-droplet"></i></div>
+              <div class="metric-source"><i class="ti ti-clock"></i> 2h lalu</div>
+            </div>
+            <div class="metric-label">Gula darah</div>
+            <div><span class="metric-value" style="color:#E24B4A">126</span><span class="metric-unit">mg/dL</span></div>
+            <div class="metric-footer"><span class="badge badge-warn">Perlu perhatian</span><span class="metric-source"><i class="ti ti-watch"></i> Smartwatch</span></div>
+          </div>
+          <div class="metric-card" onclick="selectMetric(this)">
+            <div class="metric-top">
+              <div class="metric-icon" style="background:#E6F1FB;color:#185FA5"><i class="ti ti-heart-rate-monitor"></i></div>
+              <div class="metric-source"><i class="ti ti-clock"></i> 1 Jun</div>
+            </div>
+            <div class="metric-label">Tekanan darah</div>
+            <div><span class="metric-value">120</span><span class="metric-unit">/80</span></div>
+            <div class="metric-footer"><span class="badge badge-ok">Normal</span><span class="metric-source"><i class="ti ti-stethoscope"></i> Dokter</span></div>
+          </div>
+          <div class="metric-card" onclick="selectMetric(this)">
+            <div class="metric-top">
+              <div class="metric-icon" style="background:#FAEEDA;color:#854F0B"><i class="ti ti-flask"></i></div>
+              <div class="metric-source"><i class="ti ti-clock"></i> 15 Mei</div>
+            </div>
+            <div class="metric-label">Kolesterol total</div>
+            <div><span class="metric-value">195</span><span class="metric-unit">mg/dL</span></div>
+            <div class="metric-footer"><span class="badge badge-ok">Normal</span><span class="metric-source"><i class="ti ti-vial"></i> Lab</span></div>
+          </div>
+          <div class="metric-card" onclick="selectMetric(this)">
+            <div class="metric-top">
+              <div class="metric-icon" style="background:#FAEEDA;color:#854F0B"><i class="ti ti-chart-donut"></i></div>
+              <div class="metric-source"><i class="ti ti-clock"></i> Hari ini</div>
+            </div>
+            <div class="metric-label">Lemak tubuh</div>
+            <div><span class="metric-value">22</span><span class="metric-unit">%</span></div>
+            <div class="metric-footer"><span class="badge badge-warn">Perhatian</span><span class="metric-source"><i class="ti ti-watch"></i> Smartwatch</span></div>
+          </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="card-title"><i class="ti ti-chart-line"></i> Tren gula darah — 7 hari</div>
+              <div class="card-sub">Rentang normal puasa: 70–100 mg/dL</div>
+            </div>
+            <div class="chart-tabs">
+              <button class="ctab active" onclick="switchChart(this,'week')">7 hari</button>
+              <button class="ctab" onclick="switchChart(this,'month')">30 hari</button>
+              <button class="ctab" onclick="switchChart(this,'quarter')">3 bulan</button>
+            </div>
+          </div>
+          <canvas id="mainChart" height="140"></canvas>
+        </div>
+
+        <!-- BMI & detail -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+          <div class="card">
+            <div class="card-title"><i class="ti ti-ruler-2"></i> Indeks massa tubuh</div>
+            <div style="margin-top:10px;text-align:center">
+              <div style="font-size:36px;font-weight:700;color:var(--green)">23.4</div>
+              <div style="font-size:12px;color:var(--muted)">kg/m² · Berat badan ideal</div>
+              <div class="progress" style="margin:10px 0 6px">
+                <div class="progress-fill" style="width:62%;background:var(--green)"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--faint)">
+                <span>Kurang (&lt;18.5)</span><span>Ideal (18.5-24.9)</span><span>Lebih (&gt;25)</span>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title"><i class="ti ti-run"></i> Aktivitas hari ini</div>
+            <table class="detail-table" style="margin-top:8px">
+              <tr><td><i class="ti ti-shoe"></i>Langkah kaki</td><td>6.240 <span style="color:var(--muted);font-size:10px">/ 10.000</span></td></tr>
+              <tr><td><i class="ti ti-zzz"></i>Kualitas tidur</td><td>7j 12m</td></tr>
+              <tr><td><i class="ti ti-droplet"></i>Hidrasi</td><td>1.4L <span style="color:var(--muted);font-size:10px">/ 2L</span></td></tr>
+              <tr><td><i class="ti ti-wave-sine"></i>HRV</td><td>42 ms</td></tr>
+            </table>
+          </div>
+        </div>
+
+        <!-- Risk -->
+        <div class="section-header">
+          <div class="section-title"><i class="ti ti-shield-check"></i> Analisis risiko</div>
+        </div>
+        <div class="risk-item">
+          <div class="risk-dot" style="background:#E24B4A"></div>
+          <div style="flex:1"><div class="risk-title">Gula darah meningkat</div><div class="risk-sub">126 mg/dL — di atas batas normal (70–100). Pantau pola makan dan konsultasikan ke dokter jika berlanjut.</div></div>
+          <span class="badge badge-danger">Tinggi</span>
+        </div>
+        <div class="risk-item">
+          <div class="risk-dot" style="background:#EF9F27"></div>
+          <div style="flex:1"><div class="risk-title">Kadar lemak tubuh</div><div class="risk-sub">22% — mendekati batas atas normal. Disarankan olahraga aerobik 30 menit/hari.</div></div>
+          <span class="badge badge-warn">Sedang</span>
+        </div>
+        <div class="risk-item">
+          <div class="risk-dot" style="background:#1D9E75"></div>
+          <div style="flex:1"><div class="risk-title">Tekanan darah &amp; jantung</div><div class="risk-sub">Semua parameter dalam batas normal. Pertahankan gaya hidup aktif.</div></div>
+          <span class="badge badge-ok">Baik</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PUSAT ADUAN -->
+    <div class="page" id="page-aduan">
+      <div class="topbar">
+        <div class="topbar-left"><h1>Pusat Aduan</h1><p>Curhat &amp; konsultasi langsung dengan tenaga profesional</p></div>
+        <div class="topbar-right">
+          <div class="sync-badge" style="background:var(--blue-light);color:var(--blue)"><i class="ti ti-shield-lock"></i> Privasi terjaga</div>
+        </div>
+      </div>
+      <div style="padding:20px 24px">
+
+        <div class="crisis-box">
+          <i class="ti ti-phone-emergency"></i>
+          <span>Dalam kondisi darurat atau memiliki pikiran untuk menyakiti diri sendiri, segera hubungi <a href="tel:119">Layanan Sejiwa 119 ext. 8</a> atau datang ke IGD terdekat. Tim Pusat Aduan merespons secepatnya, namun bukan untuk kondisi darurat.</span>
+        </div>
+
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchTab(this,'t-adu-baru')"><i class="ti ti-pencil"></i> Buat Aduan</button>
+          <button class="tab-btn" onclick="switchTab(this,'t-adu-riwayat')"><i class="ti ti-history"></i> Riwayat Aduan</button>
+          <button class="tab-btn" onclick="switchTab(this,'t-adu-tenaga')"><i class="ti ti-users"></i> Tenaga Profesional</button>
+        </div>
+
+        <!-- FORM ADUAN BARU -->
+        <div id="t-adu-baru">
+          <div class="card">
+            <div class="card-title" style="margin-bottom:12px"><i class="ti ti-message-2"></i> Sampaikan keluhan atau curhat Anda</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Kategori</label>
+                <select id="aduanKategori">
+                  <option>Kesehatan mental / curhat</option>
+                  <option>Keluhan kesehatan fisik</option>
+                  <option>Efek samping obat / pengobatan</option>
+                  <option>Layanan &amp; aplikasi SehatKu</option>
+                  <option>Lainnya</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Ingin ditujukan ke</label>
+                <select id="aduanTujuan">
+                  <option>Psikolog klinis</option>
+                  <option>Psikiater</option>
+                  <option>Dokter umum</option>
+                  <option>Konselor kesehatan</option>
+                  <option>Tim support aplikasi</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label>Judul singkat</label>
+                <input type="text" id="aduanJudul" placeholder="mis. Sulit tidur karena cemas beberapa hari ini">
+              </div>
+              <div class="form-group full">
+                <label>Ceritakan lebih lanjut</label>
+                <textarea id="aduanIsi" rows="5" placeholder="Tuliskan apa yang Anda rasakan atau keluhkan secara bebas, semua akan dibaca langsung oleh profesional kami..."></textarea>
+              </div>
+              <div class="form-group full">
+                <label>Tingkat urgensi</label>
+                <div class="prio-options">
+                  <div class="prio-opt sel-biasa on" onclick="setPrioritas(this,'Biasa')"><i class="ti ti-circle-dot" style="display:block;font-size:14px;margin-bottom:2px"></i>Biasa</div>
+                  <div class="prio-opt sel-penting" onclick="setPrioritas(this,'Penting')"><i class="ti ti-alert-circle" style="display:block;font-size:14px;margin-bottom:2px"></i>Penting</div>
+                  <div class="prio-opt sel-mendesak" onclick="setPrioritas(this,'Mendesak')"><i class="ti ti-alert-triangle" style="display:block;font-size:14px;margin-bottom:2px"></i>Mendesak</div>
+                </div>
+                <input type="hidden" id="aduanPrioritas" value="Biasa">
+              </div>
+              <div class="form-group full">
+                <div class="toggle-row">
+                  <div>
+                    <div class="t-label">Kirim sebagai anonim</div>
+                    <div class="t-sub">Nama Anda tidak akan ditampilkan ke tenaga profesional</div>
+                  </div>
+                  <label class="switch"><input type="checkbox" id="aduanAnon"><span class="slider"></span></label>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:14px">
+              <button class="btn btn-primary" onclick="kirimAduan()"><i class="ti ti-send"></i> Kirim Aduan</button>
+              <button class="btn" onclick="resetAduanForm()"><i class="ti ti-x"></i> Batal</button>
+            </div>
+          </div>
+          <div class="tip-box" style="margin-top:14px">
+            <i class="ti ti-lock"></i>
+            <span>Semua aduan bersifat rahasia dan hanya dapat diakses oleh Anda serta profesional yang menangani. Rata-rata waktu respons: <strong>15 menit – 24 jam</strong> tergantung urgensi.</span>
+          </div>
+        </div>
+
+        <!-- RIWAYAT ADUAN -->
+        <div id="t-adu-riwayat" style="display:none">
+          <div id="riwayatAduanList"></div>
+        </div>
+
+        <!-- TENAGA PROFESIONAL -->
+        <div id="t-adu-tenaga" style="display:none">
+          <div class="card">
+            <div class="card-title" style="margin-bottom:10px"><i class="ti ti-users"></i> Profesional yang siap membantu</div>
+            <div class="prof-card">
+              <div class="prof-avatar"><i class="ti ti-brain"></i></div>
+              <div style="flex:1">
+                <div class="prof-name">Sari Wulandari, M.Psi., Psikolog</div>
+                <div class="prof-role">Psikolog Klinis — Kecemasan &amp; stres</div>
+              </div>
+              <span class="badge badge-ok"><span class="dot-online"></span>Online</span>
+            </div>
+            <div class="prof-card">
+              <div class="prof-avatar" style="background:var(--green-light);color:var(--green-dark)"><i class="ti ti-stethoscope"></i></div>
+              <div style="flex:1">
+                <div class="prof-name">dr. Bimo Adi Nugroho</div>
+                <div class="prof-role">Dokter Umum — Keluhan fisik harian</div>
+              </div>
+              <span class="badge badge-ok"><span class="dot-online"></span>Online</span>
+            </div>
+            <div class="prof-card">
+              <div class="prof-avatar" style="background:var(--amber-light);color:#854F0B"><i class="ti ti-heartbeat"></i></div>
+              <div style="flex:1">
+                <div class="prof-name">dr. Ratna Puspita, Sp.KJ</div>
+                <div class="prof-role">Psikiater — Gangguan tidur, cemas, mood</div>
+              </div>
+              <span class="badge badge-warn"><span class="dot-away"></span>Balas ±30 menit</span>
+            </div>
+            <div class="prof-card">
+              <div class="prof-avatar" style="background:var(--blue-light);color:var(--blue)"><i class="ti ti-headset"></i></div>
+              <div style="flex:1">
+                <div class="prof-name">Konselor SehatKu</div>
+                <div class="prof-role">Konselor kesehatan — Pendampingan umum, 24/7</div>
+              </div>
+              <span class="badge badge-ok"><span class="dot-online"></span>Online</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- INPUT DATA -->
+    <div class="page" id="page-input">
+      <div class="topbar">
+        <div class="topbar-left"><h1>Input Data Kesehatan</h1><p>Tambah hasil pemeriksaan baru</p></div>
+      </div>
+      <div style="padding:20px 24px">
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchTab(this,'t-manual')">Manual / Dokter</button>
+          <button class="tab-btn" onclick="switchTab(this,'t-smartwatch')">Smartwatch</button>
+          <button class="tab-btn" onclick="switchTab(this,'t-lab')">Hasil Lab</button>
+        </div>
+
+        <!-- Manual -->
+        <div id="t-manual">
+          <div class="card" style="margin-bottom:12px">
+            <div class="card-title" style="margin-bottom:12px"><i class="ti ti-stethoscope"></i> Data vital</div>
+            <div class="form-grid">
+              <div class="form-group"><label>Tanggal pemeriksaan</label><input type="date" value="2026-06-23"></div>
+              <div class="form-group"><label>Sumber data</label><select><option>Dokter umum</option><option>Spesialis</option><option>Puskesmas</option><option>Rumah sakit</option><option>Mandiri</option></select></div>
+              <div class="form-group"><label>Tekanan darah sistolik (mmHg)</label><input type="number" placeholder="120"></div>
+              <div class="form-group"><label>Tekanan darah diastolik (mmHg)</label><input type="number" placeholder="80"></div>
+              <div class="form-group"><label>Detak jantung (bpm)</label><input type="number" placeholder="74"></div>
+              <div class="form-group"><label>Suhu tubuh (°C)</label><input type="number" placeholder="36.5" step="0.1"></div>
+              <div class="form-group"><label>Berat badan (kg)</label><input type="number" placeholder="68" step="0.1"></div>
+              <div class="form-group"><label>Tinggi badan (cm)</label><input type="number" placeholder="170"></div>
+              <div class="form-group full"><label>Catatan dokter / diagnosis</label><textarea rows="3" placeholder="mis. Hipertensi stadium 1, disarankan diet rendah garam..."></textarea></div>
+              <div class="form-group"><label>Nama dokter</label><input type="text" placeholder="dr. Sari Dewi, Sp.PD"></div>
+              <div class="form-group"><label>Nama faskes</label><input type="text" placeholder="RS Kariadi Semarang"></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" onclick="showSaved()"><i class="ti ti-device-floppy"></i> Simpan data</button>
+            <button class="btn"><i class="ti ti-x"></i> Batal</button>
+          </div>
+        </div>
+
+        <!-- Smartwatch -->
+        <div id="t-smartwatch" style="display:none">
+          <div class="card" style="margin-bottom:12px">
+            <div class="card-title" style="margin-bottom:12px"><i class="ti ti-bluetooth"></i> Sinkronisasi perangkat</div>
+            <div class="tip-box"><i class="ti ti-info-circle"></i><span>Data diambil otomatis dari perangkat yang terhubung. Pastikan Bluetooth aktif dan aplikasi SehatKu terpasang.</span></div>
+            <div class="form-grid">
+              <div class="form-group"><label>Perangkat</label><select><option>Samsung Galaxy Watch 6</option><option>Xiaomi Mi Band 8</option><option>Apple Watch Series 9</option><option>Garmin Venu 3</option><option>Fitbit Sense 2</option><option>Huawei Watch GT 4</option></select></div>
+              <div class="form-group"><label>Periode</label><select><option>Hari ini</option><option>7 hari terakhir</option><option>30 hari terakhir</option></select></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:14px">
+              <button class="btn btn-primary"><i class="ti ti-bluetooth"></i> Hubungkan &amp; Sinkron</button>
+              <button class="btn"><i class="ti ti-cloud-download"></i> Import file CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lab -->
+        <div id="t-lab" style="display:none">
+          <div class="card" style="margin-bottom:12px">
+            <div class="card-title" style="margin-bottom:12px"><i class="ti ti-flask"></i> Hasil laboratorium</div>
+            <div class="form-grid">
+              <div class="form-group"><label>Tanggal pemeriksaan</label><input type="date" value="2026-06-23"></div>
+              <div class="form-group"><label>Lab / Klinik</label><input type="text" placeholder="Prodia Semarang..."></div>
+              <div class="form-group"><label>Gula darah puasa (mg/dL)</label><input type="number" placeholder="90"></div>
+              <div class="form-group"><label>HbA1c (%)</label><input type="number" placeholder="5.4" step="0.1"></div>
+              <div class="form-group"><label>Kolesterol total (mg/dL)</label><input type="number" placeholder="195"></div>
+              <div class="form-group"><label>LDL (mg/dL)</label><input type="number" placeholder="120"></div>
+              <div class="form-group"><label>HDL (mg/dL)</label><input type="number" placeholder="55"></div>
+              <div class="form-group"><label>Trigliserida (mg/dL)</label><input type="number" placeholder="140"></div>
+              <div class="form-group"><label>Asam urat (mg/dL)</label><input type="number" placeholder="5.5" step="0.1"></div>
+              <div class="form-group"><label>Hemoglobin (g/dL)</label><input type="number" placeholder="14.5" step="0.1"></div>
+              <div class="form-group full"><label>Catatan tambahan</label><textarea rows="2" placeholder="Catatan dari dokter..."></textarea></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:14px">
+              <button class="btn btn-primary" onclick="showSaved()"><i class="ti ti-device-floppy"></i> Simpan</button>
+              <button class="btn"><i class="ti ti-camera"></i> Scan dokumen</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIWAYAT -->
+    <div class="page" id="page-riwayat">
+      <div class="topbar">
+        <div class="topbar-left"><h1>Riwayat Pemeriksaan</h1><p>Semua catatan medis tersimpan di sini</p></div>
+        <button class="btn btn-sm"><i class="ti ti-download"></i> Export PDF</button>
+      </div>
+      <div style="padding:20px 24px">
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-title" style="margin-bottom:12px"><i class="ti ti-list"></i> Riwayat lengkap</div>
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead>
+              <tr style="border-bottom:2px solid var(--border)">
+                <th style="text-align:left;padding:8px 0;color:var(--muted);font-weight:500;font-size:11px">TANGGAL</th>
+                <th style="text-align:left;padding:8px 0;color:var(--muted);font-weight:500;font-size:11px">JENIS</th>
+                <th style="text-align:left;padding:8px 0;color:var(--muted);font-weight:500;font-size:11px">FASKES / SUMBER</th>
+                <th style="text-align:left;padding:8px 0;color:var(--muted);font-weight:500;font-size:11px">HASIL UTAMA</th>
+                <th style="text-align:left;padding:8px 0;color:var(--muted);font-weight:500;font-size:11px">STATUS</th>
+              </tr>
+            </thead>
+            <tbody id="historyTable">
+              <tr style="border-bottom:1px solid var(--border)"><td style="padding:10px 0">23 Jun 2026</td><td>Smartwatch harian</td><td>Samsung Galaxy Watch</td><td>Gula: 126 mg/dL, HR: 74 bpm</td><td><span class="badge badge-warn">Perhatian</span></td></tr>
+              <tr style="border-bottom:1px solid var(--border)"><td style="padding:10px 0">20 Jun 2026</td><td>Pemeriksaan rutin</td><td>RS Kariadi Semarang</td><td>TD: 118/78 mmHg</td><td><span class="badge badge-ok">Normal</span></td></tr>
+              <tr style="border-bottom:1px solid var(--border)"><td style="padding:10px 0">15 Jun 2026</td><td>Smartwatch</td><td>Xiaomi Smart Band</td><td>Langkah 8.450, Kalori 920</td><td><span class="badge badge-ok">Normal</span></td></tr>
+              <tr style="border-bottom:1px solid var(--border)"><td style="padding:10px 0">01 Jun 2026</td><td>Cek laboratorium</td><td>Prodia Semarang</td><td>Kolesterol: 195, LDL: 120</td><td><span class="badge badge-ok">Normal</span></td></tr>
+              <tr style="border-bottom:1px solid var(--border)"><td style="padding:10px 0">02 Apr 2026</td><td>Konsultasi dokter</td><td>dr. Ahmad Fauzi - RS Kariadi</td><td>BMI 23.4</td><td><span class="badge badge-ok">Normal</span></td></tr>
+              <tr><td style="padding:10px 0">10 Jan 2026</td><td>Medical check-up</td><td>RSUD Dr. Moewardi</td><td>Full panel — semua normal</td><td><span class="badge badge-ok">Normal</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FASILITAS -->
+    <div class="page" id="page-faskes">
+      <div class="topbar">
+        <div class="topbar-left"><h1>Fasilitas Kesehatan Terdekat</h1><p>Semarang &amp; sekitarnya</p></div>
+      </div>
+      <div style="padding:20px 24px">
+        <div class="search-row">
+          <input type="text" id="faskesSearch" placeholder="Cari nama atau area..." oninput="filterFaskes()" style="flex:1;padding:9px 12px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);color:var(--text)">
+          <select id="faskesType" onchange="filterFaskes()" style="padding:9px 12px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);color:var(--text)">
+            <option value="all">Semua tipe</option>
+            <option value="puskesmas">Puskesmas</option>
+            <option value="rs">Rumah sakit</option>
+            <option value="klinik">Klinik / Lab</option>
+          </select>
+        </div>
+        <div id="faskesList"></div>
+      </div>
+    </div>
+
+    <!-- JADWAL -->
+    <div class="page" id="page-jadwal">
+      <div class="topbar">
+        <div class="topbar-left"><h1>Jadwal Pemeriksaan</h1><p>Kelola janji dan rencana pemeriksaan</p></div>
+        <button class="btn btn-primary btn-sm" onclick="switchTab(document.querySelector('#page-jadwal .tab-btn:last-child'),'t-book')"><i class="ti ti-calendar-plus"></i> Buat janji</button>
+      </div>
+      <div style="padding:20px 24px">
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchTab(this,'t-upcoming')">Mendatang</button>
+          <button class="tab-btn" onclick="switchTab(this,'t-book')">Buat janji</button>
+        </div>
+
+        <div id="t-upcoming">
+          <div class="appt-card">
+            <div class="appt-date-box"><div class="appt-day">27</div><div class="appt-month">JUN</div></div>
+            <div>
+              <div class="appt-title">Kontrol gula darah — dr. Ahmad Fauzi</div>
+              <div style="margin:4px 0"><span class="badge badge-info">Endokrinologi</span></div>
+              <div class="appt-meta">
+                <span><i class="ti ti-clock"></i> 09:00 WIB</span>
+                <span><i class="ti ti-building-hospital"></i> RS Kariadi Semarang</span>
+                <span><i class="ti ti-map-pin"></i> 3.8 km</span>
+              </div>
+            </div>
+            <div style="margin-left:auto;display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+              <span class="badge badge-ok">Dikonfirmasi</span>
+              <button class="btn btn-sm"><i class="ti ti-map-pin"></i> Peta</button>
+            </div>
+          </div>
+          <div class="appt-card">
+            <div class="appt-date-box" style="background:var(--amber-light)"><div class="appt-day" style="color:#854F0B">05</div><div class="appt-month" style="color:#854F0B">JUL</div></div>
+            <div>
+              <div class="appt-title">Pemeriksaan lab rutin — Prodia Semarang</div>
+              <div style="margin:4px 0"><span class="badge badge-warn">Puasa 10 jam sebelumnya</span></div>
+              <div class="appt-meta">
+                <span><i class="ti ti-clock"></i> 07:00 WIB</span>
+                <span><i class="ti ti-building"></i> Prodia Semarang</span>
+                <span><i class="ti ti-map-pin"></i> 2.4 km</span>
+              </div>
+            </div>
+            <div style="margin-left:auto;display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+              <span class="badge badge-gray">Menunggu</span>
+              <button class="btn btn-sm"><i class="ti ti-map-pin"></i> Peta</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="t-book" style="display:none">
+          <div class="card">
+            <div class="card-title" style="margin-bottom:14px"><i class="ti ti-calendar-plus"></i> Buat janji pemeriksaan</div>
+            <div class="form-grid">
+              <div class="form-group"><label>Jenis pemeriksaan</label>
+                <select><option>Pemeriksaan umum</option><option>Cek gula darah</option><option>Cek kolesterol</option><option>Cek tekanan darah</option><option>Medical check-up lengkap</option><option>Konsultasi spesialis</option></select>
+              </div>
+              <div class="form-group"><label>Pilih fasilitas</label>
+                <select><option>RS Kariadi Semarang</option><option>RSUD Dr. Moewardi</option><option>Puskesmas Semarang Selatan</option><option>Prodia Semarang</option><option>Klinik Medika Husada</option></select>
+              </div>
+              <div class="form-group"><label>Tanggal kunjungan</label><input type="date"></div>
+              <div class="form-group"><label>Waktu</label>
+                <select><option>07:00 WIB</option><option>08:00 WIB</option><option>09:00 WIB</option><option>10:00 WIB</option><option>11:00 WIB</option><option>13:00 WIB</option><option>14:00 WIB</option><option>15:00 WIB</option></select>
+              </div>
+              <div class="form-group full"><label>Catatan untuk dokter / petugas</label><textarea rows="2" placeholder="mis. Mohon cek gula darah puasa dan HbA1c..."></textarea></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:14px">
+              <button class="btn btn-primary" onclick="showSaved()"><i class="ti ti-calendar-check"></i> Konfirmasi janji</button>
+              <button class="btn"><i class="ti ti-x"></i> Batal</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BANTUAN / FAQ -->
+    <div class="page" id="page-bantuan">
+      <div class="topbar">
+        <div class="topbar-left"><h1>Bantuan &amp; FAQ</h1><p>Pertanyaan yang sering diajukan</p></div>
+      </div>
+      <div style="padding:20px 24px">
+        <div class="card">
+          <div class="card-title"><i class="ti ti-help"></i> Pertanyaan yang Sering Diajukan</div>
+          
+          <div class="faq-item">
+            <div class="faq-question" onclick="toggleFAQ(this)">Bagaimana cara menyinkronkan data smartwatch?<span style="font-size:18px">↓</span></div>
+            <div class="faq-answer">Pastikan Bluetooth aktif, buka aplikasi SehatKu di ponsel, lalu pilih "Hubungkan & Sinkron" di halaman Input Data → Smartwatch.</div>
+          </div>
+          
+          <div class="faq-item">
+            <div class="faq-question" onclick="toggleFAQ(this)">Apakah data saya aman?<span style="font-size:18px">↓</span></div>
+            <div class="faq-answer">Ya, semua data dienkripsi dan hanya dapat diakses oleh Anda. Kami tidak membagikan data kesehatan Anda kepada pihak ketiga tanpa izin.</div>
+          </div>
+          
+          <div class="faq-item">
+            <div class="faq-question" onclick="toggleFAQ(this)">Bagaimana cara menambahkan hasil lab?<span style="font-size:18px">↓</span></div>
+            <div class="faq-answer">Masuk ke menu Input Data → pilih tab "Hasil Lab", isi data, lalu klik Simpan.</div>
+          </div>
+          
+          <div class="faq-item">
+            <div class="faq-question" onclick="toggleFAQ(this)">Apakah ada fitur reminder?<span style="font-size:18px">↓</span></div>
+            <div class="faq-answer">Saat ini reminder tersedia di halaman Jadwal. Kami akan menambahkan notifikasi push di update mendatang.</div>
+          </div>
+        </div>
+
+        <div style="margin-top:20px" class="card">
+          <div class="card-title"><i class="ti ti-phone"></i> Hubungi Kami</div>
+          <p style="color:var(--muted);margin-bottom:12px">Butuh bantuan lebih lanjut? Silakan hubungi support kami.</p>
+          <button class="btn btn-primary" onclick="showSaved()"><i class="ti ti-mail"></i> Kirim Pesan ke Support</button>
+          <p style="font-size:12px;color:var(--faint);margin-top:12px">Email: support@sehatku.id<br>Telepon: 1500-829 (Semarang)</p>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end main -->
+</div><!-- end app -->
+
+<script>
+// NAV
+function nav(btn, page) {
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('page-' + page).classList.add('active');
+}
+
+// TABS
+function switchTab(btn, tabId) {
+  const allBtns = btn.closest('.tab-bar').querySelectorAll('.tab-btn');
+  allBtns.forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const page = btn.closest('.page');
+  const allTabs = page.querySelectorAll('[id^="t-"]');
+  allTabs.forEach(t => t.style.display = 'none');
+  const target = document.getElementById(tabId);
+  if (target) target.style.display = 'block';
+}
+
+function selectMetric(el) {
+  document.querySelectorAll('.metric-card').forEach(c => c.classList.remove('active-m'));
+  el.classList.add('active-m');
+}
+
+function showSaved() { alert('✅ Data berhasil disimpan!'); }
+
+// EDIT PROFILE
+function editProfile() {
+  const name = prompt("Masukkan nama Anda:", document.getElementById('user-name').textContent);
+  if (name) document.getElementById('user-name').textContent = name;
+  
+  const loc = prompt("Masukkan lokasi Anda:", document.getElementById('user-location').textContent);
+  if (loc) document.getElementById('user-location').textContent = loc;
+}
+
+// FASKES DATA (Semarang)
+const faskesData = [
+  { type:'puskesmas', name:'Puskesmas Semarang Selatan', addr:'Jl. Dr. Cipto No.10, Semarang Selatan', jarak:'1.2 km', jam:'07:00–14:00', telp:'(024) 8312345', open:true, rating:'4.3', tags:['BPJS','Rawat jalan','Lab dasar'] },
+  { type:'puskesmas', name:'Puskesmas Gajah Mungkur', addr:'Jl. Gajah Mungkur No.45, Semarang', jarak:'2.1 km', jam:'07:30–15:00', telp:'(024) 8501234', open:true, rating:'4.1', tags:['BPJS','KIA','Imunisasi'] },
+  { type:'rs', name:'RS Kariadi Semarang', addr:'Jl. Dr. Sutomo No.16, Semarang', jarak:'3.5 km', jam:'24 jam', telp:'(024) 8413478', open:true, rating:'4.6', tags:['IGD 24j','Endokrin','BPJS','Lab'] },
+  { type:'rs', name:'RSUD Dr. Moewardi', addr:'Jl. Kolonel Sutarto No.135, Semarang', jarak:'4.8 km', jam:'24 jam', telp:'(024) 8550123', open:true, rating:'4.4', tags:['IGD 24j','Jantung','BPJS'] },
+  { type:'klinik', name:'Prodia Semarang', addr:'Jl. Pandanaran No.123, Semarang', jarak:'1.8 km', jam:'06:30–17:00', telp:'1500-830', open:true, rating:'4.7', tags:['Lab lengkap','MCU','HbA1c'] },
+  { type:'klinik', name:'Klinik Medika Husada', addr:'Jl. Pemuda No.89, Semarang', jarak:'2.5 km', jam:'08:00–21:00', telp:'(024) 3547890', open:true, rating:'4.2', tags:['Umum','Lab','USG'] }
+];
+
+function renderFaskes(list) {
+  const icons = { puskesmas:'<i class="ti ti-first-aid-kit"></i>', rs:'<i class="ti ti-building-hospital"></i>', klinik:'<i class="ti ti-flask"></i>' };
+  const label = { puskesmas:'Puskesmas', rs:'Rumah Sakit', klinik:'Klinik / Lab' };
+  document.getElementById('faskesList').innerHTML = list.length ? list.map(f => `
+    <div class="facility-card">
+      <div class="fac-icon ${f.type}">${icons[f.type]}</div>
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:2px">
+          <div class="fac-name">${f.name}</div>
+          <span class="badge badge-gray" style="font-size:10px">${label[f.type]}</span>
+        </div>
+        <div class="fac-addr"><i class="ti ti-map-pin" style="font-size:12px"></i> ${f.addr}</div>
+        <div class="fac-meta">
+          <span><i class="ti ti-route"></i>${f.jarak}</span>
+          <span><i class="ti ti-clock"></i>${f.jam}</span>
+          <span><i class="ti ti-star"></i>${f.rating}</span>
+          <span><i class="ti ti-phone"></i>${f.telp}</span>
+        </div>
+        <div style="margin-top:7px;display:flex;flex-wrap:wrap;gap:4px">${f.tags.map(t=>`<span class="pill">${t}</span>`).join('')}</div>
+      </div>
+      <div class="fac-actions">
+        <span class="open-pill ${f.open?'open-yes':'open-no'}">${f.open?'Buka':'Tutup'}</span>
+        <button class="btn btn-sm" onclick="openMap('${f.name}')"><i class="ti ti-map"></i> Peta</button>
+        <button class="btn btn-sm btn-primary" onclick="showSaved()"><i class="ti ti-calendar-plus"></i> Janji</button>
+      </div>
+    </div>`).join('') : '<div style="text-align:center;padding:30px;color:var(--muted)">Tidak ada fasilitas ditemukan.</div>';
+}
+renderFaskes(faskesData);
+
+function filterFaskes() {
+  const q = document.getElementById('faskesSearch').value.toLowerCase();
+  const t = document.getElementById('faskesType').value;
+  renderFaskes(faskesData.filter(f => (!q || f.name.toLowerCase().includes(q) || f.addr.toLowerCase().includes(q)) && (t === 'all' || f.type === t)));
+}
+
+function openMap(name) {
+  window.open('https://www.google.com/maps/search/' + encodeURIComponent(name + ' Semarang'), '_blank');
+}
+
+// FAQ Toggle
+function toggleFAQ(el) {
+  const answer = el.nextElementSibling;
+  answer.style.display = answer.style.display === 'block' ? 'none' : 'block';
+}
+
+// ===== PUSAT ADUAN =====
+let aduanCounter = 1043;
+const riwayatAduan = [
+  {
+    id: 'A-1042', judul: 'Sulit tidur karena cemas berlebihan', kategori: 'Kesehatan mental / curhat',
+    tujuan: 'Psikolog klinis', prioritas: 'Penting', anon: false, tanggal: '20 Jun 2026', status: 'dijawab',
+    isi: 'Beberapa hari ini saya sulit tidur dan pikiran terus berputar tentang pekerjaan dan kuliah.',
+    balasan: { nama: 'Sari Wulandari, M.Psi.', teks: 'Terima kasih sudah bercerita. Ini cukup umum terjadi saat beban pikiran menumpuk. Yuk kita jadwalkan sesi singkat untuk membahas teknik relaksasi sebelum tidur — saya kirimkan jadwal via halaman Jadwal ya.' }
+  },
+  {
+    id: 'A-1039', judul: 'Efek samping obat penurun gula darah', kategori: 'Efek samping obat / pengobatan',
+    tujuan: 'Dokter umum', prioritas: 'Penting', anon: false, tanggal: '18 Jun 2026', status: 'diproses',
+    isi: 'Setelah minum obat dari dokter, saya merasa agak pusing di pagi hari.', balasan: null
+  },
+  {
+    id: 'A-1035', judul: 'Bug saat sinkronisasi data smartwatch', kategori: 'Layanan & aplikasi SehatKu',
+    tujuan: 'Tim support aplikasi', prioritas: 'Biasa', anon: false, tanggal: '10 Jun 2026', status: 'selesai',
+    isi: 'Data detak jantung tidak muncul setelah sinkron otomatis.',
+    balasan: { nama: 'Tim Support SehatKu', teks: 'Sudah diperbaiki di update terbaru. Silakan sinkron ulang perangkat Anda dari menu Input Data → Smartwatch.' }
+  }
+];
+
+const statusMap = {
+  menunggu: { label: 'Menunggu', cls: 'badge-gray', icon: 'ti-clock' },
+  diproses: { label: 'Diproses', cls: 'badge-info', icon: 'ti-loader-2' },
+  dijawab:  { label: 'Dijawab', cls: 'badge-ok', icon: 'ti-check' },
+  selesai:  { label: 'Selesai', cls: 'badge-ok', icon: 'ti-circle-check' }
+};
+
+function renderRiwayatAduan() {
+  const el = document.getElementById('riwayatAduanList');
+  if (!el) return;
+  if (!riwayatAduan.length) {
+    el.innerHTML = '<div style="text-align:center;padding:30px;color:var(--muted)">Belum ada aduan yang dikirim.</div>';
+    return;
+  }
+  el.innerHTML = riwayatAduan.map(t => {
+    const s = statusMap[t.status];
+    return `
+    <div class="ticket-item">
+      <div class="ticket-top">
+        <div>
+          <div class="ticket-id">#${t.id} • ${t.tanggal}</div>
+          <div class="ticket-title">${t.judul}</div>
+        </div>
+        <span class="badge ${s.cls}"><i class="ti ${s.icon}"></i> ${s.label}</span>
+      </div>
+      <div class="ticket-meta">
+        <span><i class="ti ti-tag"></i>${t.kategori}</span>
+        <span><i class="ti ti-user"></i>${t.anon ? 'Dikirim anonim' : 'Untuk: ' + t.tujuan}</span>
+        <span><i class="ti ti-flag"></i>${t.prioritas}</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted)">${t.isi}</div>
+      ${t.balasan ? `
+      <div class="ticket-reply">
+        <div class="r-who"><i class="ti ti-message-check"></i> ${t.balasan.nama}</div>
+        ${t.balasan.teks}
+      </div>` : `<div style="font-size:11px;color:var(--faint);margin-top:6px"><i class="ti ti-hourglass"></i> Menunggu tanggapan profesional...</div>`}
+    </div>`;
+  }).join('');
+}
+renderRiwayatAduan();
+
+function setPrioritas(el, val) {
+  document.querySelectorAll('.prio-opt').forEach(p => p.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('aduanPrioritas').value = val;
+}
+
+function resetAduanForm() {
+  document.getElementById('aduanJudul').value = '';
+  document.getElementById('aduanIsi').value = '';
+  document.getElementById('aduanAnon').checked = false;
+  document.querySelectorAll('.prio-opt').forEach(p => p.classList.remove('on'));
+  document.querySelector('.prio-opt.sel-biasa').classList.add('on');
+  document.getElementById('aduanPrioritas').value = 'Biasa';
+}
+
+function kirimAduan() {
+  const judul = document.getElementById('aduanJudul').value.trim();
+  const isi = document.getElementById('aduanIsi').value.trim();
+  if (!judul || !isi) { alert('Mohon isi judul dan ceritakan keluhan Anda terlebih dahulu.'); return; }
+
+  const kategori = document.getElementById('aduanKategori').value;
+  const tujuan = document.getElementById('aduanTujuan').value;
+  const prioritas = document.getElementById('aduanPrioritas').value;
+  const anon = document.getElementById('aduanAnon').checked;
+
+  aduanCounter++;
+  riwayatAduan.unshift({
+    id: 'A-' + aduanCounter, judul, kategori, tujuan, prioritas, anon,
+    tanggal: 'Baru saja', status: 'menunggu', isi, balasan: null
+  });
+  renderRiwayatAduan();
+  resetAduanForm();
+  alert('✅ Aduan Anda berhasil dikirim ke ' + tujuan + '. Anda dapat memantau balasannya di tab "Riwayat Aduan".');
+  document.querySelector('#page-aduan .tab-btn:nth-child(2)').click();
+}
+
+// CHART
+const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const gridC = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
+const textC = isDark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.35)';
+
+const weekData = { labels:['17 Jun','18 Jun','19 Jun','20 Jun','21 Jun','22 Jun','23 Jun'], values:[98,102,95,108,112,118,126] };
+const monthData = { labels:['26 Mei','29 Mei','1 Jun','4 Jun','8 Jun','12 Jun','15 Jun','18 Jun','21 Jun','23 Jun'], values:[95,99,101,97,105,108,110,115,118,126] };
+const quarterData = { labels:['Apr','Mei','Jun (proj)'], values:[93,100,118] };
+
+let currentChart;
+function buildChart(data) {
+  if (currentChart) currentChart.destroy();
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  currentChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [
+        { label:'Gula darah (mg/dL)', data: data.values, borderColor:'#E24B4A', backgroundColor:'rgba(226,75,74,0.07)', tension:0.4, pointBackgroundColor:'#E24B4A', pointRadius:4, fill:true, borderWidth:2 },
+        { label:'Batas atas normal', data: data.labels.map(()=>100), borderColor:'rgba(239,159,39,0.45)', borderDash:[5,4], pointRadius:0, fill:false, borderWidth:1.5 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:textC, font:{size:11}, boxWidth:12, padding:16 } } },
+      scales:{
+        x:{ grid:{color:gridC}, ticks:{color:textC, font:{size:10}} },
+        y:{ grid:{color:gridC}, ticks:{color:textC, font:{size:10}}, min:80, max:140 }
+      }
+    }
+  });
+}
+buildChart(weekData);
+
+function switchChart(btn, range) {
+  document.querySelectorAll('.ctab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(range==='week') buildChart(weekData);
+  else if(range==='month') buildChart(monthData);
+  else buildChart(quarterData);
+}
+</script>
+</body>
+</html>
